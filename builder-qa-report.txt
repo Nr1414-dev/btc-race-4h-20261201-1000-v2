@@ -1,0 +1,184 @@
+BUILDER QA REPORT — BOT KEDUA KONSEP A (MICRO-LADDER), btc-race-4h-20261201-1000-v2
+Dibangun: 1 Des 2026 malam (~19:41-20:05 WIB). Ronde ini HANYA membangun +
+QA internal; TIDAK ada submit. Data QA = data DEVELOPMENT SAJA (dev kit +
+eksternal Coinbase 22-27 Nov 2026) — TERKONTAMINASI, dipakai hanya untuk
+pengembangan, BUKAN klaim edge. Evaluasi prospektif (protokol dibekukan 19:35
+WIB) belum dijalankan.
+
+VERDICT: TIDAK LULUS QA INTERNAL. Jangan submit. Alasan: dev gate GAGAL
+(dev penuh -$2,68), kriteria internal 2 dan 3 GAGAL, kriteria 1 hanya lulus
+di median (mean/total gagal). Tidak ada tuning buta yang dilakukan.
+
+================================================================
+1. DESAIN (main.ts, ditulis tangan dari nol; konstanta a priori, bukan tuning)
+================================================================
+- Anchor A = close tertinggi 12 bar terakhir (warmup internal 12 bar).
+- Rung TIDAK SERAGAM (gap melebar): A-18 bps ($100), A-45 bps ($100, +27),
+  A-86 bps ($150, +41), A-149 bps ($150, +63). Maks stack $500, satu stack,
+  maks SATU rung per bar.
+- Exit: jual SELURUH stack saat close >= VWAP stack + 31 bps (VWAP dari
+  harga fill, bukan order). Time-stop paksa keluar di umur stack >= 67 bar.
+  Hard-cut paksa keluar di mark < VWAP - 173 bps. Berhenti-menambah bila
+  4 rung terisi atau harga jatuh > 71 bps dalam 5 bar (freefall).
+- Filter depth: beli rung hanya bila c_depth >= $580.000; exit target memakai
+  filter yang sama; time-stop/hard-cut mengabaikan filter.
+- max_slippage_bps = 120 semua order. Guards G1-G8 (lihat main.ts).
+- Long-only, $1.000, deterministik, tanpa network/jam/file luar, stdlib only.
+- Vendor shim kit disalin byte-for-byte ke vendor/makefun-bars.ts
+  (sha256 9677370b...c8, sama dengan kit) — diizinkan aturan kit.
+
+================================================================
+2. VALIDASI DRIVER + DETERMINISME
+================================================================
+- Driver replay_v2.py = salinan diag/replay.py (ronda 4) dengan SATU perubahan:
+  mapping lot prefix {"x":"c","y":"s"} -> {"x":"r"} karena bot v2 memakai id
+  r<seq> (rung buys) dan x<seq> (exits). Semua matematika fill (Pool,
+  buy_fill, sell_fill, decision checks, flatten) byte-identik (diff
+  membuktikan hanya baris itu + docstring yang berubah).
+- Driver ASLI (belum diubah) mereproduksi bot pertama grade-local EXACT di
+  lingkungan ini: +26.285626 / 61 trade / DD 0.007151 / fees 2.971122.
+- replay_ext_v2.py = salinan diag/replay_ext.py dengan perubahan mapping
+  yang sama (untuk jendela eksternal).
+- Determinisme bot v2: dua run dev penuh menghasilkan replies_sha256 IDENTIK
+  (cd0c5328a866b6ec...), net PnL identik -$2.677897. 0 order rejected.
+
+================================================================
+3. HASIL — DEV WINDOW PENUH (1.440 bar, grade-local equivalent)
+================================================================
+- Net PnL -$2.677897 | trades 52 | max DD 0.5746% | fees $2.519443 | rejected 0.
+- DEV GATE: GAGAL (syarat net PnL > $0). Bot ini TIDAK AKAN RACE walau
+  di-submit — gate ini keras dan tidak bisa dinegosiasi.
+
+================================================================
+4. HASIL — SWEEP 36 JENDELA 240 BAR (6 kit + 30 eksternal)
+================================================================
+Per jendela (bot PnL / trades / B&H PnL / diff / eligible):
+kit0 -1.29/ 5/-5.89/+4.60/F | kit1 -1.10/13/-6.76/+5.66/F | kit2 -0.73/ 4/-0.69/-0.04/F
+kit3 +0.00/ 8/+3.35/-3.35/F | kit4 +0.38/ 8/+13.82/-13.44/F | kit5 +0.71/ 9/+5.48/-4.76/F
+ext0 -2.20/ 7/-17.81/+15.61/F | ext1 -1.40/ 6/-8.84/+7.44/F | ext2 +1.18/12/+29.19/-28.02/F
+ext3 -0.28/11/-7.15/+6.87/F | ext4 -1.16/ 5/-6.83/+5.67/F | ext5 +0.72/10/+4.76/-4.04/F
+ext6 -0.96/15/-3.22/+2.27/F | ext7 +0.07/ 9/+0.48/-0.41/F | ext8 -0.00/10/-4.56/+4.56/F
+ext9 -3.71/23/+21.02/-24.74/T | ext10 -5.63/12/-29.59/+23.95/F | ext11 +0.50/12/-4.97/+5.47/F
+ext12 -2.87/12/-18.58/+15.71/F | ext13 -0.29/ 5/-1.99/+1.70/F | ext14 -0.21/14/-3.29/+3.08/F
+ext15 -2.85/18/-15.10/+12.24/F | ext16 +1.30/14/-3.96/+5.26/F | ext17 +0.16/ 5/-0.98/+1.13/F
+ext18 -1.73/ 9/-9.67/+7.94/F | ext19 -1.42/11/-12.83/+11.41/F | ext20 -1.31/ 8/-7.14/+5.83/F
+ext21 -0.48/21/-8.22/+7.74/T | ext22 +3.98/23/+20.30/-16.32/T | ext23 +0.30/10/+5.36/-5.07/F
+ext24 -2.14/ 9/+0.47/-2.61/F | ext25 -0.90/ 7/-8.27/+7.37/F | ext26 -0.53/ 5/-2.02/+1.49/F
+ext27 -1.35/10/-5.57/+4.23/F | ext28 -0.15/ 6/-4.61/+4.46/F | ext29 -0.73/ 2/-5.63/+4.90/F
+Ringkasan: PnL positif 11/36; median -$0.63; mean -$0.73. Diff vs B&H positif
+25/36 (median +$4.51) — pola SAMA dengan bot pertama: bot "menang" hanya
+dengan merugi lebih sedikit saat B&H negatif; di jendela B&H positif besar
+(ext2 +29.19, ext9 +21.02, ext22 +20.30) bot tertinggal jauh (+1.18, -3.71,
++3.98). Eligible (>=20 trade, DD<=25%): 3/36. Trades median 9.5/window.
+
+================================================================
+5. METRIK §2 (riset R7) — PENILAIAN KRITERIA LULUS INTERNAL
+================================================================
+- Tumpukan: 130 total, 130 keluar via sell (0 flatten akhir — tidak ada stack
+  yang bertahan sampai akhir jendela; semua keluar via target/time-stop).
+  Klasifikasi exit (dari harga fill vs VWAP + umur): target 51, time-stop 53,
+  hard-cut 0, lain (target-intent yang fill-nya tergelincir di bawah target)
+  26. Durasi stack median 43,5 bar (mean 42,6). Rung/stack median 1,0
+  (mean 1,55); 76/130 stack hanya 1 rung.
+- Median gross per tumpukan selesai: 28,0 bps (mean 6,46 bps).
+  KRITERIA 1 (median gross/RT > 14,7 bps): LULUS SECARA HARFIAH — TAPI
+  MENYESATKAN. Mean gross hanya 6,46 bps dan total net 130 stack = -$13,93.
+  Median terangkat karena exit target mengelompok di ~+28-31 bps, sementara
+  41% stack berakhir time-stop dengan gross sangat negatif (sampai -65 bps).
+  Net per stack: median +$0,21, mean -$0,11; 63,8% stack positif TAPI loser
+  jauh lebih besar dari winner (asimetri payoff klasik dip-buying, temuan
+  R7[15]: win rate tinggi ≠ profit). KESIMPULAN JUJUR: TIDAK ADA EDGE —
+  kriteria 1 tidak terpenuhi secara bermakna.
+- KRITERIA 2 (positif di mayoritas jendela): 11/36 — GAGAL.
+- KRITERIA 3 (>=20 trade di mayoritas jendela development): 3/36 — GAGAL.
+- Konsentrasi: top 10% stack (berdasarkan gross positif) menyumbang 27,2%
+  dari gross positif — tidak ekstrem; kerugian tidak terkonsentrasi di
+  segelintir stack, melainkan tersebar (time-stop yang berulang).
+- Biaya: fee penuh dev $2,52 atas 52 trade; DD tidak pernah mengikat
+  (maks 0,57% dev penuh; maks per jendela < 1%).
+
+================================================================
+6. DIAGNOSIS KEGAGALAN (bukan tuning — penjelasan, bukan perbaikan)
+================================================================
+(a) Frekuensi gagal struktural: stack butuh median 43,5 bar (41% berakhir
+    time-stop 67 bar) + jeda antar-stack; hasilnya 3,6 stack/jendela dan
+    median 9,5 trade/jendela — jauh dari 20. Trigger rung-1 sendiri sering
+    (30-33% bar), dan filter depth hampir tidak memblokir (95-100% bar lolos)
+    — jadi bukan trigger yang jarang, melainkan SIKLUS STACK YANG LAMBAT:
+    harga butuh puluhan bar untuk pulih 31 bps di atas VWAP, dan separuh
+    stack tidak pernah pulih (time-stop). Osilasi harga TIDAK menghasilkan
+    trade secepat yang diasumsikan konsep A.
+(b) Asimetri payoff: 63,8% stack positif (median +$0,21) tapi total -$13,93 —
+    beberapa time-stop besar (-$2 s.d. -$3 per stack) menghapus puluhan
+    kemenangan kecil. Ini kegagalan yang sama dengan satelit bot pertama,
+    hanya dengan mekanisme berbeda.
+(c) Uptrend: di jendela B&H positif besar, bot tertinggal jauh (diff -28,02;
+    -24,74; -16,32) — ladder membeli dip lalu menjual di VWAP+31 sementara
+    tren naik terus; bot pertama gagal dengan cara yang sama (core telat).
+    Jendela pertama tiap window sering kosong: trigger pertama di kit w0
+    baru bar 114, ext w0 bar 52 — anchor 12-bar max merangkak naik bersama
+    harga sehingga pullback 18 bps butuh waktu.
+(d) Yang TIDAK menjadi masalah: determinisme (PASS), rejections (0), DD
+    (tidak mengikat), lag (t+1 exak, median 0 bps — sudah dibuktikan R6),
+    depth filter (hampir tidak memblokir).
+
+================================================================
+7. APA YANG BISA / BELUM BISA DISIMPULKAN
+================================================================
+BISA: bot v2 gagal dev gate (-$2,68) sehingga tidak bisa race; gagal 2 dari
+3 kriteria internal secara telak; kriteria 1 hanya lulus di median dan tidak
+bermakna (mean/total negatif); frekuensi 9,5 trade/jendela (median) tidak
+mencapai gate 20 di 33/36 jendela; pola "menang hanya saat B&H negatif"
+terulang dari bot pertama.
+BELUM BISA: hasil race yang sebenarnya; apakah varian konsep A lain (spacing/
+target/time-stop berbeda) akan lulus — TIDAK DIUJI di ronde ini (tuning buta
+di data yang sama = overfitting, dilarang brief).
+HIPOTESIS: konsep A membutuhkan siklus stack yang jauh lebih cepat (target
+lebih kecil / time-stop lebih pendek) ATAU anchor yang lebih responsif untuk
+mencapai frekuensi — belum dibuktikan; perbaikan apa pun harus diuji pada
+protokol prospektif yang sudah dibekukan, bukan pada data development ini.
+
+================================================================
+8. FILE BUKTI
+================================================================
+- main.ts + vendor/makefun-bars.ts + builder-prompt.txt (folder ini)
+- replay_v2.py, replay_ext_v2.py, analyze_v2.py, qa-sweep-v2.json (folder ini)
+- /tmp/v2-dev-full.json (dev penuh + determinisme run ke-2 identik),
+  /tmp/v2-kit-w*.json, /tmp/v2-ext-w*.json (36 jendela + B&H)
+- Gemini review: lihat bagian bawah laporan ini (ditambahkan setelah review).
+
+================================================================
+GEMINI REVIEW (independen, 1 Des 2026 ~20:10 WIB, gemini-3.5-flash-lite)
+================================================================
+Gemini memeriksa angka + logika QA ini. Temuan + verifikasi builder:
+
+1. ARITMATIKA — SEBAGIAN BENAR, SATU KOREKSI PENTING DARI BUILDER.
+   - 130 stack x mean net -$0,11 = -$14,30 vs total -$13,93: selisih $0,37
+     adalah pembulatan (mean sebenarnya -$0,1071; 130 x -0,1071 = -13,93 —
+     COCOK). Bukan diskrepansi.
+   - "Kontradiksi biaya" Gemini (fees $2,52 terlalu kecil vs 14,7 bps/RT):
+     SALAH — diverifikasi dari fills dev penuh: volume $6.197,74
+     (buy $3.150,00 + sell $3.047,74); 4 bps dari volume = $2,4791; fee
+     eksplisit aktual dari fills = $2,4796 (driver fees_usd $2,5194 sudah
+     termasuk fee flatten $0,0398). Baris "fees" HANYA memuat fee eksplisit
+     4 bps; slippage (2 bps/kaki) + impact (~1,4 bps/kaki) terkandung dalam
+     harga fill, BUKAN dalam "fees". Total biaya round trip ~14,7 bps/RT
+     diukur terpisah dengan metode R6. TIDAK ADA kontradiksi.
+2. PENERAPAN KRITERIA — DISETUJUI: dev gate diterapkan benar (PnL negatif);
+   race gate diterapkan benar (3/36 jendela).
+3. DIAGNOSIS — DIDUKUNG: frekuensi rendah (median 9,5 trade/jendela) dan
+   disparitas median vs mean gross (28,0 vs 6,46 bps) membuktikan outlier
+   negatif merusak profitabilitas mean.
+4. TEMUAN "TERLEWAT" GEMINI — DIPERIKSA, TIDAK MENGUBAH VERDICT:
+   (a) "Anomali exit other (26/130 = 20%) = masalah slippage signifikan":
+       DIBESARKAN. Diverifikasi: shortfall harga fill vs garis target
+       median 1,5 bps, mean 1,7 bps, maks 4 bps. Itu HANYA slippage model
+       2 bps pada fill jual + noise lag 1 bar (median 0 bps, sudah dibuktikan
+       R6) — artefak klasifikasi (harga fill vs close keputusan), bukan cacat
+       eksekusi. Bukan penyebab utama terkikisnya margin.
+   (b) "DD 0,57% tidak lazim / kemungkinan cacat perhitungan": SALAH.
+       Diverifikasi: stack terburuk -$5,47; max DD per jendela 0,82%; dev
+       penuh 0,57%. Konsisten: stack maks $500 + hard cut -173 bps vs VWAP
+       membatasi rugi stack ~$8,65 (0,87% ekuitas). Tidak ada anomali.
+KESIMPULAN GEMINI: SETUJU VERDICT FAIL. Tidak ada temuan Gemini yang mengubah
+verdict; dua kekhawatirannya diperiksa dan keduanya tidak terbukti.

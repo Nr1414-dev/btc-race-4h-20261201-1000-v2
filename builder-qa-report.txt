@@ -182,3 +182,24 @@ Gemini memeriksa angka + logika QA ini. Temuan + verifikasi builder:
        membatasi rugi stack ~$8,65 (0,87% ekuitas). Tidak ada anomali.
 KESIMPULAN GEMINI: SETUJU VERDICT FAIL. Tidak ada temuan Gemini yang mengubah
 verdict; dua kekhawatirannya diperiksa dan keduanya tidak terbukti.
+
+================================================================
+FREEZE RECORD (1 Des 2026 ~20:15 WIB)
+================================================================
+- Repo: https://github.com/Nr1414-dev/btc-race-4h-20261201-1000-v2
+  (dibuat 2026-12-01T12:48:49Z, setelah bounty dibuka)
+- HEAD commit: 0cb535c1f640ebb92ec6e6012e6c421e4e438622
+- main.ts sha256 (lokal = repo, terverifikasi): 
+  8cc6a10603a3cd6e5ad9a0e642f4522fb2937b7ddbe8e282bbdabf52fa839271
+- Files di repo: main.ts, vendor/makefun-bars.ts, README.md, LICENSE,
+  .makefun/owner.json (verbatim {"wallet":"H882...WNXAy"}), builder-prompt.txt,
+  builder-qa-report.txt, replay_v2.py, replay_ext_v2.py, analyze_v2.py,
+  qa-sweep-v2.json.
+- About: deskripsi + homepage https://make.fun/bounty/btc-race-4h-20261201-1000
+  + topik makefun, ai-agents, bounties, growth (terverifikasi via API).
+- TIDAK ADA bundle/check/submit di ronde ini. TIDAK ada data jendela
+  prospektif (1 Des 20:00 WIB – 2 Des 08:00 WIB) yang disentuh.
+- CATATAN: bot ini GAGAL dev gate (-$2,68) sehingga TIDAK BISA race walau
+  di-submit. Evaluasi prospektif besok pagi (bila parent tetap menjalankannya)
+  hanya akan menjadi pengukuran tambahan; verdict submit sudah tertutup oleh
+  dev gate + QA internal FAIL.
